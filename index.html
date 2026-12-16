@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b0f17"><link rel="manifest" href="manifest.json"><title>Live Traffic</title>
+<style>
+:root{--bg:#0b0f17;--card:#141b29;--line:#223049;--tx:#e6edf7;--mu:#8aa0be;--ac:#38bdf8;--gr:#22c55e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.w{max-width:980px;margin:0 auto;padding:14px}
+h1{font-size:20px;margin:6px 0 2px;display:flex;align-items:center;gap:8px}.dot{width:10px;height:10px;border-radius:50%;background:var(--gr);box-shadow:0 0 0 0 #22c55e99;animation:p 1.6s infinite}
+@keyframes p{70%{box-shadow:0 0 0 10px #22c55e00}100%{box-shadow:0 0 0 0 #22c55e00}}
+.sub{color:var(--mu);font-size:12px;margin-bottom:12px}
+.g{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media(min-width:700px){.g{grid-template-columns:repeat(4,1fr)}}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.n{font-size:30px;font-weight:700;line-height:1.1}.l{color:var(--mu);font-size:12px;margin-top:2px}
+.big .n{color:var(--gr)}
+h2{font-size:14px;color:var(--mu);margin:18px 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mu);font-weight:500;font-size:12px}td.r,th.r{text-align:right}
+.bar{height:6px;border-radius:3px;background:#1d2a42;margin-top:4px}.bar i{display:block;height:100%;border-radius:3px;background:var(--ac)}
+.ev{font-size:13px;padding:6px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}.ev span:last-child{color:var(--mu);white-space:nowrap}
+.lk{font-size:13px;word-break:break-all}.lk b{color:var(--ac)}
+.btn{background:#1d2a42;border:0;color:var(--tx);padding:6px 10px;border-radius:8px;font-size:12px;cursor:pointer}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+</style></head><body><div class="w">
+<div class="row"><h1><span class="dot"></span>Live Traffic</h1><button class="btn" id="cp">Copy links</button></div>
+<div class="sub" id="up">loading…</div>
+<div class="g">
+ <div class="c big"><div class="n" id="liveSites">–</div><div class="l">Live on websites (last 4 min)</div></div>
+ <div class="c big"><div class="n" id="liveClicks">–</div><div class="l">Link clicks (last 5 min)</div></div>
+ <div class="c"><div class="n" id="allClicks">–</div><div class="l">Link clicks – all time</div></div>
+ <div class="c"><div class="n" id="clk12">–</div><div class="l">Link clicks – last 12 h</div></div>
+ <div class="c"><div class="n" id="v12">–</div><div class="l">Website views – last 12 h</div></div>
+ <div class="c"><div class="n" id="vAll">–</div><div class="l">Website views – all time</div></div>
+ <div class="c"><div class="n" id="uniq12">–</div><div class="l">Unique people – last 12 h</div></div>
+ <div class="c"><div class="n" id="ctry">–</div><div class="l">Countries – all time</div></div>
+</div>
+<h2>Your short links</h2>
+<div class="c"><table id="links"><tr><th>Link</th><th class="r">Live</th><th class="r">12 h</th><th class="r">All time</th></tr></table></div>
+<h2>Websites</h2>
+<div class="c"><table id="sites"><tr><th>Site</th><th class="r">Live now</th><th class="r">Views 12 h</th><th class="r">Views all time</th></tr></table></div>
+<h2>Countries (link clicks, all time)</h2>
+<div class="c"><table id="cc"></table></div>
+<h2>Countries live right now</h2>
+<div class="c"><table id="ccl"><tr><td style="color:var(--mu)">nobody live</td></tr></table></div>
+<h2>Latest activity</h2>
+<div class="c" id="feed"></div>
+<p class="sub" style="margin-top:14px">Counts update every few seconds. “Live” = people active in the last 4–5 minutes. Page is unlisted – don't share this link.</p>
+</div>
+<script src="pulse.js"></script>
+<script>
+var P=Pulse,LINKS={j:['Jobs site','https://international-jobs-hub.github.io/'],a:['Afterglow home','https://afterglow-club.github.io/'],g:['Afterglow /start','https://afterglow-club.github.io/start/']};
+var SITES={ijh:'International Jobs Hub',afterglow:'Afterglow'};
+var $=function(i){return document.getElementById(i)},fl=function(c){return c&&c.length===2&&c!=='XX'?String.fromCodePoint(127397+c.charCodeAt(0),127397+c.charCodeAt(1)):'🌐'};
+var dn;try{dn=new Intl.DisplayNames(['en'],{type:'region'})}catch(e){}
+var nm=function(c){return c==='XX'?'Unknown / other':(dn?dn.of(c):c)||c};
+var BASE=location.origin+location.pathname.replace(/index\.html$/,'');
+function ago(s){s=Math.max(0,Math.round(Date.now()/1000-s));return s<60?s+'s ago':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'}
+var ev12=[],allT={};
+function uniq(a){var o={};a.forEach(function(x){o[x.v]=1});return Object.keys(o).length}
+async function live(){
+ var d=await P.read(P.LV,'10m'),now=Date.now()/1000;
+ var s4=d.filter(function(x){return now-x.ts<=240&&SITES[x.k]}),c5=d.filter(function(x){return now-x.ts<=300&&LINKS[x.k]});
+ $('liveSites').textContent=uniq(s4);$('liveClicks').textContent=uniq(c5);
+ var rows={};Object.keys(SITES).forEach(function(k){rows[k]=uniq(s4.filter(function(x){return x.k===k}))});
+ Object.keys(SITES).forEach(function(k){var e=$('s_'+k);if(e)e.textContent=rows[k]});
+ Object.keys(LINKS).forEach(function(k){var e=$('l_'+k);if(e)e.textContent=uniq(c5.filter(function(x){return x.k===k}))});
+ var cs={};s4.concat(c5).forEach(function(x){(cs[x.c]=cs[x.c]||{})[x.v]=1});
+ var h=Object.keys(cs).sort(function(a,b){return Object.keys(cs[b]).length-Object.keys(cs[a]).length}).map(function(c){return '<tr><td>'+fl(c)+' '+nm(c)+'</td><td class="r">'+Object.keys(cs[c]).length+'</td></tr>'}).join('');
+ $('ccl').innerHTML=h||'<tr><td style="color:var(--mu)">nobody live</td></tr>';
+ $('up').textContent='Updated '+new Date().toLocaleTimeString();
+}
+async function slow(){
+ ev12=await P.read(P.EV,'all');
+ var cl=ev12.filter(function(x){return x.e==='click'}),vw=ev12.filter(function(x){return x.e==='view'});
+ $('clk12').textContent=cl.length;$('v12').textContent=vw.length;$('uniq12').textContent=uniq(ev12);
+ var tot=await Promise.all([P.get('click-all'),P.get('view-ijh'),P.get('view-afterglow')].concat(Object.keys(LINKS).map(function(k){return P.get('click-'+k)})));
+ $('allClicks').textContent=tot[0];$('vAll').textContent=tot[1]+tot[2];
+ var ks=Object.keys(LINKS),lt=tot.slice(3);
+ $('links').innerHTML='<tr><th>Link</th><th class="r">Live</th><th class="r">12 h</th><th class="r">All time</th></tr>'+ks.map(function(k,i){
+  return '<tr><td><b>'+LINKS[k][0]+'</b><div class="lk">'+BASE+k+'/</div></td><td class="r" id="l_'+k+'">–</td><td class="r">'+cl.filter(function(x){return x.k===k}).length+'</td><td class="r">'+lt[i]+'</td></tr>'}).join('');
+ var sk=Object.keys(SITES);
+ $('sites').innerHTML='<tr><th>Site</th><th class="r">Live now</th><th class="r">Views 12 h</th><th class="r">Views all time</th></tr>'+sk.map(function(k,i){
+  return '<tr><td><b>'+SITES[k]+'</b></td><td class="r" id="s_'+k+'">–</td><td class="r">'+vw.filter(function(x){return x.k===k}).length+'</td><td class="r">'+tot[1+i]+'</td></tr>'}).join('');
+ var cc=await Promise.all(P.CC.concat(['XX']).map(function(c){return P.get('cc-'+c).then(function(v){return [c,v]})}));
+ cc=cc.filter(function(x){return x[1]>0}).sort(function(a,b){return b[1]-a[1]});
+ var sum=cc.reduce(function(a,x){return a+x[1]},0)||1;$('ctry').textContent=cc.filter(function(x){return x[0]!=='XX'}).length;
+ $('cc').innerHTML=cc.length?cc.slice(0,25).map(function(x){var p=Math.round(x[1]*100/sum);return '<tr><td>'+fl(x[0])+' '+nm(x[0])+'<div class="bar"><i style="width:'+p+'%"></i></div></td><td class="r">'+x[1]+'<div class="l" style="margin:0">'+p+'%</div></td></tr>'}).join(''):'<tr><td style="color:var(--mu)">no clicks yet</td></tr>';
+ var last=ev12.slice(-12).reverse();
+ $('feed').innerHTML=last.length?last.map(function(x){return '<div class="ev"><span>'+fl(x.c)+' '+(x.e==='click'?'clicked link <b>/'+x.k+'</b>':'viewed <b>'+(SITES[x.k]||x.k)+'</b>'+(x.p?' '+x.p:''))+'</span><span>'+ago(x.ts)+'</span></div>'}).join(''):'<div style="color:var(--mu);font-size:13px">no activity yet</div>';
+ live();
+}
+$('cp').onclick=function(){var t=Object.keys(LINKS).map(function(k){return LINKS[k][0]+': '+BASE+k+'/'}).join('\n')+'\nStats: '+BASE;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){$('cp').textContent='Copied ✓'},function(){prompt('Copy:',t)});setTimeout(function(){$('cp').textContent='Copy links'},2000)};
+slow();setInterval(live,5000);setInterval(slow,60000);
+</script></body></html>
