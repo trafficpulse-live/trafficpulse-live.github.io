@@ -1,6 +1,6 @@
 /* Pulse core: shared by redirect pages, site tracker and dashboard. No accounts, no server. */
 (function(w){
-var P={NS:'tp93265aa184',EV:'tp-ev-35797842b5',LV:'tp-lv-35797842b5',
+var P={NS:'tp3699fcb0c7',EV:'tp-ev-35797842b5',LV:'tp-lv-35797842b5',
  AB:'https://abacus.jasoncameron.dev',NT:'https://ntfy.sh',
  CC:'US GB CA AU DE FR IT ES NL SE NO DK IE NZ PK IN AE SA QA KW OM BH BD LK NP ID MY PH TH VN BR MX AR CL CO TR EG NG ZA KE MA DZ RU UA PL RO JP KR SG HK CN'.split(' ')};
 P.vid=function(){try{var v=localStorage.getItem('pv');if(!v){v=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);localStorage.setItem('pv',v)}return v}catch(e){return 'x'+Math.random().toString(36).slice(2,8)}};
@@ -13,7 +13,7 @@ P.country=function(){
   }).catch(function(){if(!done){done=true;clearTimeout(t);res('XX')}});
  });
 };
-P.hit=function(key){return fetch(P.AB+'/hit/'+P.NS+'/'+key,{keepalive:true}).catch(function(){})};
+P.hit=function(key){return fetch(P.AB+'/hit/'+P.NS+'/'+key).then(function(r){return r.status}).catch(function(){return 0})};
 P.get=function(key){return fetch(P.AB+'/get/'+P.NS+'/'+key).then(function(r){return r.json()}).then(function(j){return +j.value||0}).catch(function(){return 0})};
 P.send=function(topic,obj){try{return fetch(P.NT+'/'+topic,{method:'POST',body:JSON.stringify(obj),keepalive:true}).catch(function(){})}catch(e){}};
 P.read=function(topic,since){return fetch(P.NT+'/'+topic+'/json?poll=1&since='+since).then(function(r){return r.text()}).then(function(t){
