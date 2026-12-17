@@ -24,10 +24,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 6px;b
  <div class="c big"><div class="n" id="liveSites">–</div><div class="l">Live on websites (right now)</div></div>
  <div class="c big"><div class="n" id="liveClicks">–</div><div class="l">Link clicks (right now)</div></div>
  <div class="c"><div class="n" id="allClicks">–</div><div class="l">Link clicks – all time</div></div>
- <div class="c"><div class="n" id="clk12">–</div><div class="l">Link clicks – last 12 h</div></div>
- <div class="c"><div class="n" id="v12">–</div><div class="l">Website views – last 12 h</div></div>
+ <div class="c"><div class="n" id="clk12">–</div><div class="l">Link clicks – today</div></div>
+ <div class="c"><div class="n" id="v12">–</div><div class="l">Website views – today</div></div>
  <div class="c"><div class="n" id="vAll">–</div><div class="l">Website views – all time</div></div>
- <div class="c"><div class="n" id="uniq12">–</div><div class="l">Unique people – last 12 h</div></div>
+ <div class="c"><div class="n" id="uniq12">–</div><div class="l">Unique people – today</div></div>
  <div class="c"><div class="n" id="ctry">–</div><div class="l">Countries – all time</div></div>
 </div>
 <h2>Your short links</h2>
@@ -38,8 +38,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 6px;b
 <div class="c"><table id="cc"></table></div>
 <h2>Countries live right now</h2>
 <div class="c"><table id="ccl"><tr><td style="color:var(--mu)">nobody live</td></tr></table></div>
-<h2>Views by hour (both sites)</h2>
-<div class="c" id="feed"></div>
+
 <p class="sub" style="margin-top:14px">Counts update every few seconds. “Live” = people on the site right now (about the last 1–2 minutes). Page is unlisted – don't share this link.</p>
 </div>
 <script src="pulse.js"></script>
@@ -52,48 +51,49 @@ var nm=function(c){return c==='XX'?'Unknown / other':(dn?dn.of(c):c)||c};
 var BASE=location.origin+location.pathname.replace(/index\.html$/,'');
 function ago(s){s=Math.max(0,Math.round(Date.now()/1000-s));return s<60?s+'s ago':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'}
 var Q=[],run=0;
-function pump(){while(run<5&&Q.length){var j=Q.shift();run++;(function(j){var go=function(n){fetch(P.AB+'/get/'+P.NS+'/'+j.k).then(function(r){if(r.status===429&&n<2)throw 0;return r.json()}).then(function(o){run--;j.res(+o.value||0);pump()}).catch(function(){if(n<2){setTimeout(function(){go(n+1)},800)}else{run--;j.res(0);pump()}})};go(0)})(j)}}
-var CH={};
-var G=function(k,imm){if(imm){try{var c=localStorage.getItem('pc_'+k);if(c!==null)return Promise.resolve(+c)}catch(e){}}
- return new Promise(function(res){Q.push({k:k,res:function(v){if(imm){try{localStorage.setItem('pc_'+k,v)}catch(e){}}res(v)}});pump()})};
-function sum(a){return a.reduce(function(x,y){return x+y},0)}
+function pump(){while(run<4&&Q.length){var j=Q.shift();run++;(function(j){var go=function(n){var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},6000);fetch(P.AB+'/get/'+P.NS+'/'+j.k,{signal:ctl.signal}).then(function(r){clearTimeout(to);if(r.status===429)throw 0;return r.json()}).then(function(o){run--;j.res(o&&o.value!=null?+o.value||0:0);pump()}).catch(function(){clearTimeout(to);if(n<1){setTimeout(function(){go(n+1)},1000)}else{run--;j.res(-1);pump()}})};go(0)})(j)}}
+var G=function(k){return new Promise(function(res){Q.push({k:k,res:res});pump()})};
+function sum(a){return a.reduce(function(x,y){return x+(y>0?y:0)},0)}
+var busy=false;
 async function live(){
- var m=P.min(),sk=Object.keys(SITES),lk=Object.keys(LINKS);
- var keys=sk.concat(lk),res=await Promise.all(keys.map(function(k){return Promise.all([G('lv-'+k+'-'+m),G('lv-'+k+'-'+(m-1))]).then(function(r){return Math.max(r[0],r[1])})}));
- var L={};keys.forEach(function(k,i){L[k]=res[i]});
- $('liveSites').textContent=sum(sk.map(function(k){return L[k]}));$('liveClicks').textContent=sum(lk.map(function(k){return L[k]}));
- sk.forEach(function(k){var e=$('s_'+k);if(e)e.textContent=L[k]});lk.forEach(function(k){var e=$('l_'+k);if(e)e.textContent=L[k]});
- $('up').textContent='Updated '+new Date().toLocaleTimeString();
+ if(busy)return;busy=true;try{
+ var m=P.min(),sk=Object.keys(SITES);
+ var res=await Promise.all(sk.map(function(k){return Promise.all([G('lv-'+k+'-'+m),G('lv-'+k+'-'+(m-1))]).then(function(r){return (r[0]<0&&r[1]<0)?-1:Math.max(r[0],r[1],0)})}));
+ var ok=res.every(function(x){return x>=0});
+ if(ok){$('liveSites').textContent=sum(res);sk.forEach(function(k,i){var e=$('s_'+k);if(e)e.textContent=res[i]});$('up').textContent='Updated '+new Date().toLocaleTimeString()}
+ else $('up').textContent='Reconnecting… '+new Date().toLocaleTimeString();
+ liveN=(window.liveN||0)+1;window.liveN=liveN;
+ if(liveN%3===1){var lk=Object.keys(LINKS);var lr=await Promise.all(lk.map(function(k){return Promise.all([G('lv-'+k+'-'+m),G('lv-'+k+'-'+(m-1))]).then(function(r){return Math.max(r[0],r[1],0)})}));$('liveClicks').textContent=sum(lr);lk.forEach(function(k,i){var e=$('l_'+k);if(e)e.textContent=lr[i]})}
+ }finally{busy=false}
 }
-var ccT=0;
+var liveN=0;
 async function liveCountries(){
- var m=P.min(),cs='PK US GB CA AU IN AE SA DE FR BD EG TR ID PH XX'.split(' ');
- var r=await Promise.all(cs.map(function(c){return Promise.all([G('lc-'+c+'-'+m),G('lc-'+c+'-'+(m-1))]).then(function(x){return [c,Math.max(x[0],x[1])]})}));
+ if(($('liveSites').textContent|0)===0){$('ccl').innerHTML='<tr><td style="color:var(--mu)">nobody live</td></tr>';return}
+ var m=P.min(),cs='PK US GB CA AU IN AE SA DE XX'.split(' ');
+ var r=await Promise.all(cs.map(function(c){return G('lc-'+c+'-'+m).then(function(x){return [c,Math.max(x,0)]})}));
  r=r.filter(function(x){return x[1]>0}).sort(function(a,b){return b[1]-a[1]});
  $('ccl').innerHTML=r.length?r.map(function(x){return '<tr><td>'+fl(x[0])+' '+nm(x[0])+'</td><td class="r">'+x[1]+'</td></tr>'}).join(''):'<tr><td style="color:var(--mu)">nobody live</td></tr>';
 }
+var slowN=0,ccCache=null;
 async function slow(){
- var sk=Object.keys(SITES),lk=Object.keys(LINKS),H=[];for(var i=0;i<12;i++)H.push(i);
- var vw={},cl={};
- await Promise.all(sk.map(function(k){return Promise.all(H.map(function(o){return G('vw-'+k+'-'+P.hr(o),o>0)})).then(function(a){vw[k]=sum(a)})}).concat(lk.map(function(k){return Promise.all(H.map(function(o){return G('cl-'+k+'-'+P.hr(o),o>0)})).then(function(a){cl[k]=sum(a)})})));
- var uq=sum(await Promise.all(H.map(function(o){return G('uq-'+P.hr(o),o>0)})));
- $('clk12').textContent=sum(lk.map(function(k){return cl[k]}));$('v12').textContent=sum(sk.map(function(k){return vw[k]}));$('uniq12').textContent=uq;
+ var sk=Object.keys(SITES),lk=Object.keys(LINKS),d=P.day();
+ var vw=await Promise.all(sk.map(function(k){return G('vw-'+k+'-d'+d)}));
+ var cl=await Promise.all(lk.map(function(k){return G('cl-'+k+'-d'+d)}));
+ var uq=await G('uq-d'+d);
+ $('clk12').textContent=sum(cl);$('v12').textContent=sum(vw);$('uniq12').textContent=Math.max(uq,0);
  var tot=await Promise.all([G('click-all'),G('view-ijh'),G('view-afterglow')].concat(lk.map(function(k){return G('click-'+k)})));
- $('allClicks').textContent=tot[0];$('vAll').textContent=tot[1]+tot[2];
+ if(tot[0]>=0)$('allClicks').textContent=tot[0];if(tot[1]>=0&&tot[2]>=0)$('vAll').textContent=tot[1]+tot[2];
  var lt=tot.slice(3);
- $('links').innerHTML='<tr><th>Link</th><th class="r">Live</th><th class="r">12 h</th><th class="r">All time</th></tr>'+lk.map(function(k,i){
-  return '<tr><td><b>'+LINKS[k][0]+'</b><div class="lk">'+BASE+k+'/</div></td><td class="r" id="l_'+k+'">–</td><td class="r">'+cl[k]+'</td><td class="r">'+lt[i]+'</td></tr>'}).join('');
- $('sites').innerHTML='<tr><th>Site</th><th class="r">Live now</th><th class="r">Views 12 h</th><th class="r">Views all time</th></tr>'+sk.map(function(k,i){
-  return '<tr><td><b>'+SITES[k]+'</b></td><td class="r" id="s_'+k+'">–</td><td class="r">'+vw[k]+'</td><td class="r">'+tot[1+i]+'</td></tr>'}).join('');
- var slowN=(window.slowN||0)+1;window.slowN=slowN;var cc;if(slowN%5===1||!window.ccCache){cc=await Promise.all(P.CC.concat(['XX']).map(function(c){return G('cc-'+c).then(function(v){return [c,v]})}));window.ccCache=cc}else cc=window.ccCache;
- cc=cc.filter(function(x){return x[1]>0}).sort(function(a,b){return b[1]-a[1]});
- var s=cc.reduce(function(a,x){return a+x[1]},0)||1;$('ctry').textContent=cc.filter(function(x){return x[0]!=='XX'}).length;
- $('cc').innerHTML=cc.length?cc.slice(0,25).map(function(x){var p=Math.round(x[1]*100/s);return '<tr><td>'+fl(x[0])+' '+nm(x[0])+'<div class="bar"><i style="width:'+p+'%"></i></div></td><td class="r">'+x[1]+'<div class="l" style="margin:0">'+p+'%</div></td></tr>'}).join(''):'<tr><td style="color:var(--mu)">no clicks yet</td></tr>';
- var hrs=H.slice(0,6).map(function(o){return Promise.all(sk.map(function(k){return G('vw-'+k+'-'+P.hr(o),o>0)})).then(function(a){return [o,sum(a)]})});
- var hv=await Promise.all(hrs);
- $('feed').innerHTML=hv.map(function(x){var d=new Date((P.hr(x[0]))*3600000);return '<div class="ev"><span>'+d.getHours()+':00 &ndash; '+(d.getHours()+1)+':00</span><span>'+x[1]+' views</span></div>'}).join('');
+ $('links').innerHTML='<tr><th>Link</th><th class="r">Live</th><th class="r">Today</th><th class="r">All time</th></tr>'+lk.map(function(k,i){
+  return '<tr><td><b>'+LINKS[k][0]+'</b><div class="lk">'+BASE+k+'/</div></td><td class="r" id="l_'+k+'">–</td><td class="r">'+Math.max(cl[i],0)+'</td><td class="r">'+Math.max(lt[i],0)+'</td></tr>'}).join('');
+ $('sites').innerHTML='<tr><th>Site</th><th class="r">Live now</th><th class="r">Views today</th><th class="r">Views all time</th></tr>'+sk.map(function(k,i){
+  return '<tr><td><b>'+SITES[k]+'</b></td><td class="r" id="s_'+k+'">–</td><td class="r">'+Math.max(vw[i],0)+'</td><td class="r">'+Math.max(tot[1+i],0)+'</td></tr>'}).join('');
  live();
+ slowN++;
+ if(slowN%10===1||!ccCache){var CL='PK US GB CA AU IN AE SA DE FR BD EG TR ID PH MY SG XX'.split(' ');var cc=await Promise.all(CL.map(function(c){return G('cc-'+c).then(function(v){return [c,Math.max(v,0)]})}));ccCache=cc.filter(function(x){return x[1]>0}).sort(function(a,b){return b[1]-a[1]})}
+ var cc=ccCache,s=cc.reduce(function(a,x){return a+x[1]},0)||1;$('ctry').textContent=cc.filter(function(x){return x[0]!=='XX'}).length;
+ $('cc').innerHTML=cc.length?cc.slice(0,25).map(function(x){var p=Math.round(x[1]*100/s);return '<tr><td>'+fl(x[0])+' '+nm(x[0])+'<div class="bar"><i style="width:'+p+'%"></i></div></td><td class="r">'+x[1]+'<div class="l" style="margin:0">'+p+'%</div></td></tr>'}).join(''):'<tr><td style="color:var(--mu)">no clicks yet</td></tr>';
 }
 $('cp').onclick=function(){var t=Object.keys(LINKS).map(function(k){return LINKS[k][0]+': '+BASE+k+'/'}).join('\n')+'\nStats: '+BASE;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){$('cp').textContent='Copied ✓'},function(){prompt('Copy:',t)});setTimeout(function(){$('cp').textContent='Copy links'},2000)};
-slow();liveCountries();setInterval(live,5000);setInterval(liveCountries,20000);setInterval(slow,60000);
+live();slow();setInterval(live,10000);setInterval(liveCountries,30000);setInterval(slow,90000);
 </script></body></html>

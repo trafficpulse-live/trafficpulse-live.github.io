@@ -11,7 +11,7 @@
     Pulse.country().then(function(c){
    cc=c;
    if(!sessionStorage.getItem('pv_'+site)){try{sessionStorage.setItem('pv_'+site,'1')}catch(e){}
-    Pulse.hit('view-'+site);Pulse.hit('vw-'+site+'-'+Pulse.hr());try{var hk='pu_'+Pulse.hr();if(!localStorage.getItem(hk)){localStorage.setItem(hk,'1');Pulse.hit('uq-'+Pulse.hr())}}catch(e){}}
+    Pulse.hit('view-'+site);Pulse.hit('vw-'+site+'-d'+Pulse.day());try{var hk='pu_'+Pulse.day();if(!localStorage.getItem(hk)){localStorage.setItem(hk,'1');Pulse.hit('uq-d'+Pulse.day())}}catch(e){}}
    ping();setInterval(ping,15000);
    document.addEventListener('visibilitychange',ping);
   });

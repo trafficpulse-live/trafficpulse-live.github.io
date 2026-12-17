@@ -19,5 +19,6 @@ P.send=function(topic,obj){try{return fetch(P.NT+'/'+topic,{method:'POST',body:J
 P.read=function(topic,since){return fetch(P.NT+'/'+topic+'/json?poll=1&since='+since).then(function(r){return r.text()}).then(function(t){
  var o=[];t.split('\n').forEach(function(l){if(!l)return;try{var m=JSON.parse(l);if(m.event==='message'){var d=JSON.parse(m.message);d.ts=m.time;o.push(d)}}catch(e){}});return o}).catch(function(){return []})};
 P.min=function(o){return Math.floor(Date.now()/60000)-(o||0)};P.hr=function(o){return Math.floor(Date.now()/3600000)-(o||0)};
+P.day=function(){return Math.floor((Date.now()+18000000)/86400000)};
 w.Pulse=P;
 })(window);
