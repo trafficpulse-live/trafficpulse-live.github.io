@@ -5,8 +5,8 @@
  var hard=setTimeout(go,4000);
  Pulse.country().then(function(cc){
   var v=Pulse.vid(),k2='cc-'+(Pulse.CC.indexOf(cc)<0?'XX':cc);
-  Promise.all([Pulse.hit('click-'+key),Pulse.hit('click-all'),Pulse.hit(k2)]).then(function(h){
-   return Promise.all([Pulse.send(Pulse.EV,{e:'click',k:key,v:v,c:cc,t:Date.now(),h:h.join('')}),Pulse.send(Pulse.LV,{k:key,v:v,c:cc,t:Date.now()})]);
+  Promise.all([Pulse.hit('click-'+key),Pulse.hit('click-all'),Pulse.hit(k2),Pulse.hit('lv-'+key+'-'+Pulse.min()),Pulse.hit('cl-'+key+'-'+Pulse.hr())]).then(function(h){
+   return 1;
   }).then(function(){clearTimeout(hard);go()},function(){clearTimeout(hard);go()});
  });
 })();

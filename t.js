@@ -6,12 +6,13 @@
  var base=s.src.replace(/t\.js.*$/,'');
  ld(base+'pulse.js',function(){
   var v=Pulse.vid(),cc='XX';
-  var ping=function(){if(document.visibilityState==='visible')Pulse.send(Pulse.LV,{k:site,v:v,c:cc,t:Date.now()})};
-  Pulse.country().then(function(c){
+  var last=0;
+  var ping=function(){if(document.visibilityState!=='visible')return;var m=Pulse.min();if(last===m)return;last=m;Pulse.hit('lv-'+site+'-'+m);Pulse.hit('lc-'+cc+'-'+m)};
+    Pulse.country().then(function(c){
    cc=c;
    if(!sessionStorage.getItem('pv_'+site)){try{sessionStorage.setItem('pv_'+site,'1')}catch(e){}
-    Pulse.hit('view-'+site);Pulse.send(Pulse.EV,{e:'view',k:site,v:v,c:cc,p:location.pathname,t:Date.now()})}
-   ping();setInterval(ping,90000);
+    Pulse.hit('view-'+site);Pulse.hit('vw-'+site+'-'+Pulse.hr());try{var hk='pu_'+Pulse.hr();if(!localStorage.getItem(hk)){localStorage.setItem(hk,'1');Pulse.hit('uq-'+Pulse.hr())}}catch(e){}}
+   ping();setInterval(ping,15000);
    document.addEventListener('visibilitychange',ping);
   });
  });
